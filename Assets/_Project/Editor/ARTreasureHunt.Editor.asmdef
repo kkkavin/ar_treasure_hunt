@@ -1,0 +1,23 @@
+{
+  "name": "ARTreasureHunt.Editor",
+  "rootNamespace": "ARTreasureHunt.Editor",
+  "references": [
+    "ARTreasureHunt.Core",
+    "ARTreasureHunt.UI",
+    "ARTreasureHunt.Maze",
+    "Unity.InputSystem",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
