@@ -5,6 +5,7 @@
     "ARTreasureHunt.Core",
     "ARTreasureHunt.UI",
     "ARTreasureHunt.Maze",
+    "ARTreasureHunt.Basketball",
     "Unity.InputSystem",
     "Unity.TextMeshPro",
     "UnityEngine.UI"

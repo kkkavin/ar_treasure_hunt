@@ -34,7 +34,15 @@
   - `HuntHUDController.cs`: Event-driven UI presenter for all 6 FSM panels + `"Pan slowly to resume tracking"` overlay
 
 ### Compile Verification
-- Compiled `ARTreasureHunt.Core`, `ARTreasureHunt.UI`, `ARTreasureHunt.Maze` (for both `UNITY_EDITOR` and Player builds), `ARTreasureHunt.Editor`, and legacy `Assets/Game*` scripts via Unity `2022.3.62f3` Roslyn (`csc.dll`): **0 errors, 0 warnings**.
+- Compiled `ARTreasureHunt.Core`, `ARTreasureHunt.UI`, `ARTreasureHunt.Maze`, `ARTreasureHunt.Basketball` (for both `UNITY_EDITOR` and Player builds), `ARTreasureHunt.Editor`, and legacy `Assets/Game*` scripts via Unity `2022.3.62f3` Roslyn (`csc.dll`): **0 errors, 0 warnings**.
+
+### Step 3b: Basketball Mini-Game Port (`Assets/_Project/MiniGames/Basketball/`)
+- **Preserved GUIDs:** Moved `ball.cs` and `HoopScore.cs` with `.meta` files into `Assets/_Project/MiniGames/Basketball/Scripts/` (`ARTreasureHunt.Basketball.asmdef`).
+- **Refactored for Vertical Wall Anchors & `IMiniGame`:**
+  - `BasketballMiniGame.cs`: Implements `IMiniGame`, `IPausableMiniGame`, and `IScorableMiniGame` (`+75` accuracy bonus). Attaches `ball` to `Camera.main` on `StartGame()` and explicitly destroys it on `Cleanup()` so nothing leaks onto the camera rig.
+  - `ball.cs`: Uses anchor-relative Y reset threshold (`environmentParent.position.y + resetYThreshold`) + 4.0s flight timeout fallback, ignores UI pointer hits, supports pause/resume velocity preservation, and adds `#if UNITY_EDITOR` `Space` hotkey for desktop shooting tests.
+  - `HoopScore.cs`: Detects ball via `GetComponentInParent<ball>()` (with `"ball"` tag fallback), filters upward net bounces, prevents double-triggering via cooldown, and notifies `BasketballMiniGame` at `winCondition = 3`.
+- **Editor Builder:** Added **AR Treasure Hunt → Step 3b - Build Basketball Prefab & Data** (`Vertical` plane alignment).
 
 ### Step 3a: Maze Mini-Game Port (`Assets/_Project/MiniGames/Maze/`)
 - **Preserved GUIDs:** Moved `PlayerController.cs`, `GhostSliding.cs`, `DualTrigger.cs`, `PowerPellet.cs`, `MazeGameManager.cs`, `Level 1.prefab`, and `Level 2.prefab` with their `.meta` files into `Assets/_Project/MiniGames/Maze/` (`ARTreasureHunt.Maze.asmdef`).
@@ -121,7 +129,17 @@ Create a new scene and add:
 3. On your main scene's `HuntManager` Inspector, add `MazeData.asset` to **Available Mini Games** (index `0`).
 4. *(Optional)* Adjust `Spawn Scale` on `MazeData.asset` if you want the tabletop maze larger or smaller (`Level 1`/`Level 2` prefabs default to `0.02` local scale).
 
-## 5. Next Actions
-1. **Commit Step 2 + Step 3a Checkpoint** in Git once Unity finishes importing.
-2. **Step 3b — Basketball Mini-Game Port (`Vertical`):** Wrap and refactor `Assets/Game2/Basketball/` into `Assets/_Project/MiniGames/Basketball/` implementing `IMiniGame` + `IPausableMiniGame`, attach ball to active `Camera.main`, anchor-relative reset threshold, create `BasketballData.asset` (`Vertical`), verify zero errors.
-3. **Step 3c — Archery Mini-Game Port (`Vertical`):** Consolidate duplicate managers and port `Assets/Game3/Archery/` into `Assets/_Project/MiniGames/Archery/` implementing `IMiniGame` + `IPausableMiniGame`, create `ArcheryData.asset` (`Vertical`), verify zero errors.
+## 5. Step 3b Inspector & Prefab Wiring (Basketball)
+1. Focus Unity Editor and confirm **0 Console errors**.
+2. Click **AR Treasure Hunt → Step 3b - Build Basketball Prefab & Data** to generate:
+   - `Assets/_Project/MiniGames/Basketball/Prefabs/BasketballMiniGame.prefab` (wall-mounted hoop oriented for `Vertical` anchors + `BasketballBall` + `BasketballCanvas`).
+   - `Assets/_Project/ScriptableObjects/BasketballData.asset` (`MiniGameData` configured for `Vertical` plane alignment).
+3. On `TreasureHunt_Main.unity` → `HuntManager` → **Available Mini Games**, add `BasketballData.asset` (index `1`).
+4. **Important `TreasureHunt_Main.unity` Wiring Still Needed:**
+   - Replace `StandaloneInputModule` on `EventSystem` with `InputSystemUIInputModule`.
+   - Assign `ARPlaneManager.m_PlanePrefab` on `XR Origin (Mobile AR)`.
+   - Wire `HuntSystem` (`HuntManager`, `AnchorPlacementController`, `ProximityGazeScanner`, `HuntEditorMockRig`) and `HuntCanvas` (`HuntHUDController`) Inspector references per Section 2B.
+
+## 6. Next Actions
+1. **Commit Step 3b Checkpoint** in Git once Unity generates `.meta` files.
+2. **Step 3c — Archery Mini-Game Port (`Vertical`):** Consolidate duplicate managers and port `Assets/Game3/Archery/` into `Assets/_Project/MiniGames/Archery/` implementing `IMiniGame` + `IPausableMiniGame`, create `ArcheryData.asset` (`Vertical`), verify zero errors.

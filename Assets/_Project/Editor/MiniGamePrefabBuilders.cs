@@ -1,4 +1,5 @@
 using ARTreasureHunt.Core;
+using ARTreasureHunt.MiniGames.Basketball;
 using ARTreasureHunt.MiniGames.Maze;
 using TMPro;
 using UnityEditor;
@@ -15,6 +16,7 @@ namespace ARTreasureHunt.Editor
     public static class MiniGamePrefabBuilders
     {
         private const string MazeRootPath = "Assets/_Project/MiniGames/Maze";
+        private const string BasketballRootPath = "Assets/_Project/MiniGames/Basketball";
         private const string ScriptableObjectsPath = "Assets/_Project/ScriptableObjects";
 
         [MenuItem("AR Treasure Hunt/Step 3a - Build Maze Prefab & Data")]
@@ -135,6 +137,164 @@ namespace ARTreasureHunt.Editor
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
                 Debug.Log($"[MiniGamePrefabBuilders] Built {prefabPath} and {ScriptableObjectsPath}/MazeData.asset.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [MenuItem("AR Treasure Hunt/Step 3b - Build Basketball Prefab & Data")]
+        public static void BuildBasketballPrefabAndData()
+        {
+            EnsureFolder("Assets/_Project", "ScriptableObjects");
+            EnsureFolder(BasketballRootPath, "Prefabs");
+
+            const string storeBase = "Assets/Game2/Basketball/Store/MarioParadiso/BasketballRing";
+            GameObject ringModel = AssetDatabase.LoadAssetAtPath<GameObject>($"{storeBase}/Meshes/Ring.fbx");
+            GameObject netModel = AssetDatabase.LoadAssetAtPath<GameObject>($"{storeBase}/Meshes/Net.fbx");
+            Material ringMat = AssetDatabase.LoadAssetAtPath<Material>($"{storeBase}/Meshes/Materials/ring 1.mat");
+            Material ballMat = AssetDatabase.LoadAssetAtPath<Material>($"{storeBase}/Materials/basketball.mat");
+
+            if (ringModel == null || netModel == null)
+            {
+                Debug.LogError("[MiniGamePrefabBuilders] Could not load Ring.fbx or Net.fbx from BasketballRing Store folder.");
+                return;
+            }
+
+            GameObject root = new GameObject("BasketballMiniGame");
+            try
+            {
+                BasketballMiniGame miniGame = root.AddComponent<BasketballMiniGame>();
+
+                // Vertical wall anchor has +Z pointing out into the room; rotate HoopRoot 180 deg Y so backboard sits on wall & rim faces player.
+                GameObject hoopRoot = new GameObject("HoopRoot");
+                hoopRoot.transform.SetParent(root.transform, false);
+                hoopRoot.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+                hoopRoot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                hoopRoot.transform.localScale = Vector3.one * 0.05f;
+
+                GameObject ringGo = (GameObject)PrefabUtility.InstantiatePrefab(ringModel, hoopRoot.transform);
+                ringGo.name = "Ring";
+                ringGo.transform.localPosition = new Vector3(-0.019505f, -0.96f, 3.2668f);
+                ringGo.transform.localRotation = Quaternion.Euler(0f, -90.38f, 0f);
+                ringGo.transform.localScale = new Vector3(3.6746435f, 3.7665098f, 3.6746435f);
+
+                MeshFilter ringMesh = ringGo.GetComponentInChildren<MeshFilter>();
+                if (ringMesh != null)
+                {
+                    MeshCollider ringCol = ringMesh.gameObject.AddComponent<MeshCollider>();
+                    ringCol.sharedMesh = ringMesh.sharedMesh;
+                }
+
+                if (ringMat != null)
+                {
+                    MeshRenderer ringRenderer = ringGo.GetComponentInChildren<MeshRenderer>();
+                    if (ringRenderer != null)
+                    {
+                        ringRenderer.sharedMaterials = new[] { ringMat, ringMat };
+                    }
+                }
+
+                GameObject netGo = (GameObject)PrefabUtility.InstantiatePrefab(netModel, ringGo.transform);
+                netGo.name = "Net";
+                netGo.transform.localPosition = new Vector3(-1.9468f, 2.4409f, -0.0049472f);
+                netGo.transform.localRotation = new Quaternion(0f, -0.37351993f, 0f, -0.9276222f);
+                netGo.transform.localScale = new Vector3(1.048427f, 1.1088464f, 1.1365677f);
+
+                MeshFilter netMesh = netGo.GetComponentInChildren<MeshFilter>();
+                if (netMesh != null)
+                {
+                    MeshCollider netCol = netMesh.gameObject.AddComponent<MeshCollider>();
+                    netCol.sharedMesh = netMesh.sharedMesh;
+                }
+
+                GameObject triggerGo = new GameObject("ScoreTrigger", typeof(SphereCollider), typeof(HoopScore));
+                triggerGo.transform.SetParent(hoopRoot.transform, false);
+                triggerGo.transform.localPosition = new Vector3(0.052f, 8.070009f, -3.949f);
+                triggerGo.transform.localScale = new Vector3(0.65f, 0.9f, 0.65f);
+                SphereCollider triggerCol = triggerGo.GetComponent<SphereCollider>();
+                triggerCol.isTrigger = true;
+                triggerCol.radius = 0.5f;
+                HoopScore hoopScore = triggerGo.GetComponent<HoopScore>();
+
+                // Ball rig (attached to Camera.main at runtime by BasketballMiniGame)
+                GameObject ballGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                ballGo.name = "BasketballBall";
+                ballGo.transform.SetParent(root.transform, false);
+                ballGo.transform.localScale = Vector3.one * 0.1f;
+                if (ballMat != null)
+                {
+                    ballGo.GetComponent<MeshRenderer>().sharedMaterial = ballMat;
+                }
+
+                Rigidbody ballRb = ballGo.AddComponent<Rigidbody>();
+                ballRb.mass = 12f;
+                ballRb.interpolation = RigidbodyInterpolation.Interpolate;
+                ballRb.isKinematic = true;
+                ballRb.useGravity = false;
+
+                ball ballScript = ballGo.AddComponent<ball>();
+                ballScript.throwForce = 8f;
+                ballScript.upwardForce = 20f;
+                ballScript.maxSwipeTime = 0.5f;
+                ballScript.resetYThreshold = -1f;
+
+                // Self-contained Basketball HUD Canvas
+                GameObject canvasGo = new GameObject("BasketballCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+                canvasGo.transform.SetParent(root.transform, false);
+                Canvas canvas = canvasGo.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 20;
+                CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1080f, 1920f);
+                scaler.matchWidthOrHeight = 0.5f;
+
+                GameObject hudOverlay = CreateStretchPanel("HudOverlay", canvasGo.transform, Color.clear, false);
+                TMP_Text scoreText = CreateLabel("ScoreText", hudOverlay.transform, "Baskets: 0/3", 44,
+                    new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(650f, 80f));
+                TMP_Text instructionText = CreateLabel("InstructionText", hudOverlay.transform, "Swipe up toward the hoop to shoot!", 30,
+                    new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 160f), new Vector2(820f, 70f));
+
+                GameObject winPanel = CreateStretchPanel("WinPanel", canvasGo.transform, new Color(0.05f, 0.16f, 0.08f, 0.78f), true);
+                CreateLabel("WinLabel", winPanel.transform, "Swish! 3 Baskets!", 56,
+                    new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(780f, 120f));
+                Button claimBtn = CreateButton("ClaimButton", winPanel.transform, "Claim Treasure", new Vector2(0f, -60f));
+                UnityEventTools.AddPersistentListener(claimBtn.onClick, miniGame.TriggerWinImmediately);
+                winPanel.SetActive(false);
+
+                SerializedObject hsSo = new SerializedObject(hoopScore);
+                hsSo.FindProperty("winCondition").intValue = 3;
+                hsSo.FindProperty("tmpScoreText").objectReferenceValue = scoreText;
+                hsSo.FindProperty("victoryUI").objectReferenceValue = winPanel;
+                hsSo.ApplyModifiedPropertiesWithoutUndo();
+
+                SerializedObject mgSo = new SerializedObject(miniGame);
+                mgSo.FindProperty("ballController").objectReferenceValue = ballScript;
+                mgSo.FindProperty("hoopScore").objectReferenceValue = hoopScore;
+                mgSo.FindProperty("hoopRoot").objectReferenceValue = hoopRoot.transform;
+                mgSo.FindProperty("hudOverlay").objectReferenceValue = hudOverlay;
+                mgSo.FindProperty("scoreText").objectReferenceValue = scoreText;
+                mgSo.FindProperty("instructionText").objectReferenceValue = instructionText;
+                mgSo.FindProperty("winPanel").objectReferenceValue = winPanel;
+                mgSo.ApplyModifiedPropertiesWithoutUndo();
+
+                string prefabPath = $"{BasketballRootPath}/Prefabs/BasketballMiniGame.prefab";
+                GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+
+                CreateOrUpdateMiniGameData(
+                    $"{ScriptableObjectsPath}/BasketballData.asset",
+                    "AR Basketball",
+                    "Swipe upward from your camera to sink 3 baskets into the wall-mounted hoop.",
+                    PlaneAlignmentRequirement.Vertical,
+                    savedPrefab,
+                    1f,
+                    350);
+
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+                Debug.Log($"[MiniGamePrefabBuilders] Built {prefabPath} and {ScriptableObjectsPath}/BasketballData.asset.");
             }
             finally
             {
